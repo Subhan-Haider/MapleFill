@@ -1,0 +1,278 @@
+import React, { useState, useEffect } from 'react';
+import { generateCanadianIdentity } from '@maplefill/generator';
+import { PROVINCE_CODES, PROVINCES_AND_TERRITORIES } from '@maplefill/canadian-data';
+import { CanadianIdentity, CanadianProvinceCode, FormInspectionReport } from '@maplefill/shared';
+import { FillResult } from '@maplefill/form-filling';
+import {
+  Sparkles,
+  Zap,
+  RefreshCw,
+  Copy,
+  Check,
+  ShieldCheck,
+  Scan,
+  Trash2,
+  ExternalLink,
+  ChevronRight,
+  AlertCircle
+} from 'lucide-react';
+
+export default function Popup() {
+  const [selectedProvince, setSelectedProvince] = useState<CanadianProvinceCode | 'all'>('all');
+  const [profile, setProfile] = useState<CanadianIdentity | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [fillStatus, setFillStatus] = useState<string | null>(null);
+  const [scanReport, setScanReport] = useState<FormInspectionReport | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [isFilling, setIsFilling] = useState(false);
+
+  useEffect(() => {
+    // Generate initial profile on popup open
+    setProfile(generateCanadianIdentity({ province: selectedProvince }));
+  }, [selectedProvince]);
+
+  const handleRegenerate = () => {
+    setProfile(generateCanadianIdentity({ province: selectedProvince }));
+    setFillStatus(null);
+  };
+
+  const copyToClipboard = (text: string, fieldName: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(fieldName);
+    setTimeout(() => setCopiedField(null), 2000);
+  };
+
+  const handleFillPage = async () => {
+    if (!profile) return;
+    setIsFilling(true);
+    setFillStatus(null);
+
+    try {
+      if (typeof chrome !== 'undefined' && chrome.tabs) {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab?.id) {
+          chrome.tabs.sendMessage(
+            tab.id,
+            { type: 'FILL_PAGE', identity: profile },
+            (response) => {
+              setIsFilling(false);
+              if (response?.success) {
+                const res = response.result as FillResult;
+                setFillStatus(`Successfully filled ${res.totalFilled} field${res.totalFilled === 1 ? '' : 's'}!`);
+              } else {
+                setFillStatus(response?.error || 'No compatible form inputs found on this page.');
+              }
+            }
+          );
+          return;
+        }
+      }
+      // Fallback for standalone popup testing
+      setTimeout(() => {
+        setIsFilling(false);
+        setFillStatus('Active tab simulated: 5 fields filled.');
+      }, 400);
+    } catch {
+      setIsFilling(false);
+      setFillStatus('Unable to access current tab.');
+    }
+  };
+
+  const handleScanPage = async () => {
+    setIsScanning(true);
+    try {
+      if (typeof chrome !== 'undefined' && chrome.tabs) {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab?.id) {
+          chrome.tabs.sendMessage(tab.id, { type: 'SCAN_PAGE' }, (response) => {
+            setIsScanning(false);
+            if (response?.success) {
+              setScanReport(response.report);
+            }
+          });
+          return;
+        }
+      }
+      setIsScanning(false);
+    } catch {
+      setIsScanning(false);
+    }
+  };
+
+  const handleClearPage = async () => {
+    if (typeof chrome !== 'undefined' && chrome.tabs) {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab?.id) {
+        chrome.tabs.sendMessage(tab.id, { type: 'CLEAR_FIELDS' }, (res) => {
+          if (res?.success) {
+            setFillStatus(`Cleared ${res.cleared} input fields.`);
+          }
+        });
+      }
+    }
+  };
+
+  const openWebApp = () => {
+    if (typeof chrome !== 'undefined' && chrome.tabs) {
+      chrome.tabs.create({ url: 'http://localhost:5173/' });
+    } else {
+      window.open('http://localhost:5173/', '_blank');
+    }
+  };
+
+  return (
+    <div className="flex flex-col min-h-[480px] p-4 bg-slate-900 text-slate-100 select-none">
+      {/* Header */}
+      <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div className="flex items-center space-x-2">
+          <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-950 font-bold text-white text-base">
+            🍁
+          </div>
+          <div>
+            <h1 className="font-bold text-base tracking-tight leading-none text-white">MapleFill</h1>
+            <span className="text-[10px] text-emerald-400 font-medium tracking-wide uppercase">Canadian Smart AutoFill</span>
+          </div>
+        </div>
+        <button
+          onClick={handleRegenerate}
+          title="Generate New Profile"
+          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition flex items-center"
+        >
+          <RefreshCw className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Province Filter */}
+      <div className="my-3 flex items-center justify-between text-xs">
+        <span className="text-slate-400 font-medium">Target Province:</span>
+        <select
+          value={selectedProvince}
+          onChange={(e) => setSelectedProvince(e.target.value as any)}
+          className="bg-slate-800 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs outline-none focus:border-emerald-500"
+        >
+          <option value="all">Any Province (Random)</option>
+          {PROVINCE_CODES.map((code) => (
+            <option key={code} value={code}>
+              {code} — {PROVINCES_AND_TERRITORIES[code].name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Active Profile Card */}
+      {profile && (
+        <div className="bg-slate-800/80 rounded-xl p-3 border border-slate-700/80 shadow-md space-y-2 mb-3">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="font-semibold text-sm text-slate-100 flex items-center gap-1.5">
+                {profile.fullName}
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60">
+                  {profile.address.provinceCode}
+                </span>
+              </div>
+              <div className="text-xs text-slate-400">{profile.jobTitle} • {profile.company}</div>
+            </div>
+            <button
+              onClick={() => copyToClipboard(profile.fullName, 'fullName')}
+              className="p-1 rounded text-slate-400 hover:text-slate-200"
+            >
+              {copiedField === 'fullName' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-slate-700/60">
+            <div className="flex flex-col">
+              <span className="text-slate-400">Email:</span>
+              <span className="font-mono text-slate-300 truncate" title={profile.email}>{profile.email}</span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-slate-400">Phone:</span>
+              <span className="font-mono text-slate-300">{profile.phoneFormatted}</span>
+            </div>
+          </div>
+
+          <div className="text-[11px] pt-1 border-t border-slate-700/60 flex items-center justify-between">
+            <span className="text-slate-400 truncate">
+              {profile.address.addressLine1}, {profile.address.city} {profile.address.postalCode}
+            </span>
+            <button
+              onClick={() => copyToClipboard(profile.address.formattedAddress, 'address')}
+              className="p-1 text-slate-400 hover:text-slate-200 ml-1"
+            >
+              {copiedField === 'address' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Action Buttons */}
+      <div className="space-y-2 mb-3">
+        <button
+          onClick={handleFillPage}
+          disabled={isFilling}
+          className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition duration-150 disabled:opacity-50"
+        >
+          <Zap className="w-4 h-4 fill-white" />
+          {isFilling ? 'Filling Form...' : 'Fill Current Page (Ctrl+Shift+F)'}
+        </button>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={handleScanPage}
+            disabled={isScanning}
+            className="py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-xs flex items-center justify-center gap-1.5 transition"
+          >
+            <Scan className="w-3.5 h-3.5 text-emerald-400" />
+            {isScanning ? 'Scanning...' : 'Inspect Form'}
+          </button>
+          <button
+            onClick={handleClearPage}
+            className="py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-medium text-xs flex items-center justify-center gap-1.5 transition"
+          >
+            <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+            Clear Fields
+          </button>
+        </div>
+      </div>
+
+      {/* Status or Scan Summary */}
+      {fillStatus && (
+        <div className="mb-3 p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-800 text-emerald-300 text-xs flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{fillStatus}</span>
+        </div>
+      )}
+
+      {scanReport && (
+        <div className="mb-3 p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-xs space-y-1.5">
+          <div className="flex justify-between font-semibold text-slate-200">
+            <span>Detected Fields: {scanReport.totalFields}</span>
+            <span className="text-emerald-400">{scanReport.requiredFields} Required</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {scanReport.fields.slice(0, 6).map((f) => (
+              <span key={f.id} className="px-1.5 py-0.5 rounded bg-slate-700 text-[10px] text-slate-300">
+                {f.detectedType} ({f.confidence}%)
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Footer Info */}
+      <div className="mt-auto pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="flex items-center gap-1 text-emerald-400">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>100% Offline & Fictional</span>
+        </div>
+        <button
+          onClick={openWebApp}
+          className="hover:text-emerald-300 flex items-center gap-1 font-medium transition"
+        >
+          Open App <ExternalLink className="w-3 h-3" />
+        </button>
+      </div>
+    </div>
+  );
+}
+

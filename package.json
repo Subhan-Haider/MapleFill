@@ -1,0 +1,24 @@
+{
+  "name": "maplefill-monorepo",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "MapleFill - Canadian Test Data Generator, Smart AutoFill, Form Inspector & Developer Testing Platform",
+  "scripts": {
+    "dev": "pnpm --filter @maplefill/web dev",
+    "dev:extension": "pnpm --filter @maplefill/extension dev",
+    "build": "pnpm -r build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "pack:extension": "node scripts/pack-extension.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.7.2",
+    "vite": "^8.3.5",
+    "vitest": "^2.1.8"
+  }
+}
