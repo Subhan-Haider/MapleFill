@@ -8,7 +8,6 @@ import {
   Mail,
   Phone,
   Zap,
-  Scan,
   ShieldCheck,
   Search,
   Code,
@@ -20,17 +19,15 @@ import {
   Settings,
   BookOpen,
   Globe,
-  Sliders,
-  CheckCircle,
   Menu,
   X,
   Sun,
   Moon,
   Sparkles,
-  ExternalLink,
-  ChevronDown,
-  ChevronRight,
-  TestTube
+  Radio,
+  ArrowUpFromLine,
+  ArrowDownToLine,
+  Wifi,
 } from 'lucide-react';
 
 interface NavItem {
@@ -54,16 +51,7 @@ const NAV_SECTIONS: NavSection[] = [
       { to: '/addresses', label: 'Canadian Addresses', icon: MapPin },
       { to: '/emails', label: 'Safe Emails', icon: Mail },
       { to: '/phones', label: 'Canadian Phones', icon: Phone },
-    ],
-  },
-  {
-    title: 'Form & AutoFill Suite',
-    items: [
-      { to: '/autofill', label: 'Smart AutoFill', icon: Zap },
-      { to: '/scanner', label: 'Smart Form Scanner', icon: Scan },
-      { to: '/inspector', label: 'Form Inspector', icon: Search },
-      { to: '/tester', label: 'Validation Tester', icon: CheckCircle },
-      { to: '/sandbox', label: 'Testing Sandbox', icon: TestTube, badge: 'Live' },
+      { to: '/autofill', label: 'AutoFill Extension', icon: Zap },
     ],
   },
   {
@@ -96,7 +84,19 @@ const NAV_SECTIONS: NavSection[] = [
 export default function AppLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const { currentProfile, regenerateProfile, settings, updateSettings, toasts, removeToast } = useMapleStore();
+  const {
+    currentProfile,
+    regenerateProfile,
+    settings,
+    updateSettings,
+    toasts,
+    removeToast,
+    extensionConnected,
+    isSyncingExtension,
+    syncStatusMessage,
+    pushProfileToExtension,
+    pullProfileFromExtension,
+  } = useMapleStore();
   const navigate = useNavigate();
 
   const toggleTheme = () => {
@@ -110,7 +110,6 @@ export default function AppLayout() {
       if (q.includes('address')) navigate('/addresses');
       else if (q.includes('email')) navigate('/emails');
       else if (q.includes('phone')) navigate('/phones');
-      else if (q.includes('test') || q.includes('sandbox')) navigate('/sandbox');
       else if (q.includes('api')) navigate('/api-generator');
       else if (q.includes('sql') || q.includes('database')) navigate('/db-seeder');
       else if (q.includes('privacy') || q.includes('mask')) navigate('/privacy-mode');
@@ -232,12 +231,22 @@ export default function AppLayout() {
             <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
               {currentProfile.email}
             </div>
-            <button
-              onClick={() => regenerateProfile()}
-              className="mt-2 w-full py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] flex items-center justify-center gap-1.5 transition"
-            >
-              <Sparkles className="w-3 h-3" /> Quick Regenerate
-            </button>
+            <div className="grid grid-cols-2 gap-1.5 mt-2">
+              <button
+                onClick={() => regenerateProfile()}
+                className="py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[10px] flex items-center justify-center gap-1 transition"
+              >
+                <Sparkles className="w-3 h-3" /> Regenerate
+              </button>
+              <button
+                onClick={() => pushProfileToExtension()}
+                disabled={isSyncingExtension}
+                title="Send current active persona to Chrome Extension"
+                className="py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 font-semibold text-[10px] flex items-center justify-center gap-1 transition disabled:opacity-50"
+              >
+                <ArrowUpFromLine className="w-3 h-3 text-emerald-500" /> Send to Ext
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -262,7 +271,7 @@ export default function AppLayout() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
-                placeholder="Search tools (e.g. addresses, sandbox, seed)..."
+                placeholder="Search tools (e.g. addresses, autofill, seed)..."
                 className="w-72 lg:w-96 pl-9 pr-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500 transition"
               />
             </div>
@@ -270,10 +279,37 @@ export default function AppLayout() {
 
           {/* Right Header Actions */}
           <div className="flex items-center gap-2.5">
+            {/* Live Extension Sync Badge */}
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-xs">
+              <div className="flex items-center gap-1">
+                <span className={`w-2 h-2 rounded-full ${extensionConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
+                <span className="font-semibold text-[11px] text-slate-700 dark:text-slate-300">
+                  {extensionConnected ? 'Extension Sync Online' : 'Extension Ready'}
+                </span>
+              </div>
+              <div className="h-3 w-[1px] bg-slate-300 dark:bg-slate-700 mx-0.5" />
+              <button
+                onClick={() => pushProfileToExtension()}
+                disabled={isSyncingExtension}
+                title="Send current active profile to Browser Extension"
+                className="p-1 text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition"
+              >
+                <ArrowUpFromLine className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => pullProfileFromExtension()}
+                disabled={isSyncingExtension}
+                title="Pull active profile from Extension"
+                className="p-1 text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition"
+              >
+                <ArrowDownToLine className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
             {/* Canadian Badge */}
             <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 font-medium">
               <span>🇨🇦</span>
-              <span>13 Provinces & Terr.</span>
+              <span>13 Provinces</span>
             </div>
 
             {/* Theme Toggle */}
@@ -285,16 +321,24 @@ export default function AppLayout() {
               {settings.theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            {/* Open Sandbox Shortcut */}
+            {/* Identity Studio Shortcut */}
             <NavLink
-              to="/sandbox"
+              to="/identity"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition"
             >
-              <TestTube className="w-3.5 h-3.5" />
-              <span>Test Sandbox</span>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Identity Studio</span>
             </NavLink>
           </div>
         </header>
+
+        {/* Global Sync Notification Bar */}
+        {syncStatusMessage && (
+          <div className="bg-emerald-600 text-white text-xs py-1.5 px-4 text-center font-medium shadow-inner flex items-center justify-center gap-2">
+            <Radio className="w-3.5 h-3.5 animate-pulse" />
+            <span>{syncStatusMessage}</span>
+          </div>
+        )}
 
         {/* Page Content */}
         <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
@@ -306,12 +350,12 @@ export default function AppLayout() {
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-700 dark:text-slate-300">MapleFill</span>
-              <span>— Privacy-first Canadian test data generator & form testing suite.</span>
+              <span>- Privacy-first Canadian test data generator & form testing suite.</span>
             </div>
             <div className="flex items-center gap-4 text-[11px]">
               <NavLink to="/docs" className="hover:text-emerald-600">Docs</NavLink>
               <NavLink to="/privacy-policy" className="hover:text-emerald-600">Privacy Policy</NavLink>
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">100% Client-Side • Zero Telemetry</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">100% Client-Side • Two-Way Sync Ready</span>
             </div>
           </div>
         </footer>
@@ -319,4 +363,3 @@ export default function AppLayout() {
     </div>
   );
 }
-

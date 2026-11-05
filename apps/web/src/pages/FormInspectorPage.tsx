@@ -127,7 +127,7 @@ export default function FormInspectorPage() {
                 <span className="w-2 h-2 rounded-full bg-amber-500 mt-1.5 shrink-0" />
                 <div>
                   <div className="font-semibold text-slate-800 dark:text-slate-200">
-                    Field: <code className="font-mono text-amber-700 dark:text-amber-300">{issue.fieldName}</code> — {issue.issueType}
+                    Field: <code className="font-mono text-amber-700 dark:text-amber-300">{issue.fieldName}</code> - {issue.issueType}
                   </div>
                   <div className="text-slate-600 dark:text-slate-400 text-[11px] mt-0.5">{issue.message}</div>
                 </div>

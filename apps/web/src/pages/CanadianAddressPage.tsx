@@ -127,7 +127,7 @@ export default function CanadianAddressPage() {
             <option value="all">Any Province (Random Canadian)</option>
             {PROVINCE_CODES.map((c) => (
               <option key={c} value={c}>
-                {c} — {PROVINCES_AND_TERRITORIES[c].name}
+                {c} - {PROVINCES_AND_TERRITORIES[c].name}
               </option>
             ))}
           </select>
@@ -225,7 +225,7 @@ export default function CanadianAddressPage() {
           </div>
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800/80">
             <div className="text-slate-400 text-[10px] uppercase font-semibold">Unit / Suite</div>
-            <div className="text-slate-800 dark:text-slate-200 mt-0.5">{activeAddress.unitOrApt || '—'}</div>
+            <div className="text-slate-800 dark:text-slate-200 mt-0.5">{activeAddress.unitOrApt || '-'}</div>
           </div>
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800/80">
             <div className="text-slate-400 text-[10px] uppercase font-semibold">City</div>
@@ -300,7 +300,7 @@ export default function CanadianAddressPage() {
                   }`}
                 >
                   <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-200">{addr.addressLine1}</td>
-                  <td className="py-2.5 px-3 text-slate-500">{addr.unitOrApt || '—'}</td>
+                  <td className="py-2.5 px-3 text-slate-500">{addr.unitOrApt || '-'}</td>
                   <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">{addr.city}</td>
                   <td className="py-2.5 px-3">
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">

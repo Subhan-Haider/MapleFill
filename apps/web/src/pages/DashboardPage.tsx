@@ -22,7 +22,8 @@ import {
   Code,
   Lock,
   Layers,
-  Bookmark
+  Bookmark,
+  ArrowUpFromLine
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -35,6 +36,8 @@ export default function DashboardPage() {
     templates,
     addClipboardItem,
     addToast,
+    pushProfileToExtension,
+    isSyncingExtension,
   } = useMapleStore();
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -139,10 +142,19 @@ Canada`;
             >
               {PROVINCE_CODES.map((code) => (
                 <option key={code} value={code}>
-                  {code} — {PROVINCES_AND_TERRITORIES[code].name}
+                  {code} - {PROVINCES_AND_TERRITORIES[code].name}
                 </option>
               ))}
             </select>
+            <button
+              onClick={() => pushProfileToExtension()}
+              disabled={isSyncingExtension}
+              title="Push this persona directly to Chrome Extension"
+              className="px-3 py-1.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 border border-emerald-600/30 font-semibold text-xs flex items-center gap-1.5 transition disabled:opacity-50"
+            >
+              <ArrowUpFromLine className="w-3.5 h-3.5" />
+              <span>Send to Extension</span>
+            </button>
             <button
               onClick={handleCopyFullProfile}
               className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition"
@@ -241,49 +253,49 @@ Canada`;
       {/* Quick Launchpad Grid */}
       <div>
         <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-4">
-          Core Testing Tools
+          Core Developer Tools
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {/* Form Sandbox */}
+          {/* Identity Studio */}
           <NavLink
-            to="/sandbox"
+            to="/identity"
             className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-xs hover:shadow-md transition duration-200 group flex flex-col justify-between"
           >
             <div>
               <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-105 transition">
-                <TestTube className="w-5 h-5" />
+                <Sparkles className="w-5 h-5" />
               </div>
               <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-emerald-600 transition">
-                Live Testing Sandbox
+                Identity Profile Studio
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Interactive Canadian form with text, email, phone, province select, date, and validation rules.
+                Customize Canadian names, ages, jobs, provinces, and bulk export to JSON, CSV, or SQL.
               </p>
             </div>
             <div className="mt-4 flex items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 gap-1">
-              <span>Open Sandbox</span>
+              <span>Open Studio</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </div>
           </NavLink>
 
-          {/* Form Inspector */}
+          {/* Canadian Addresses */}
           <NavLink
-            to="/inspector"
+            to="/addresses"
             className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-xs hover:shadow-md transition duration-200 group flex flex-col justify-between"
           >
             <div>
               <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3 group-hover:scale-105 transition">
-                <Zap className="w-5 h-5" />
+                <MapPin className="w-5 h-5" />
               </div>
               <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 transition">
-                Smart AutoFill & Inspector
+                Canadian Address Generator
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Inspect form fields, analyze autocomplete attributes, and test heuristic scoring models.
+                Generate authentic addresses across 13 provinces with verified FSA postal code formatting.
               </p>
             </div>
             <div className="mt-4 flex items-center text-xs font-semibold text-blue-600 dark:text-blue-400 gap-1">
-              <span>Inspect Forms</span>
+              <span>Generate Addresses</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </div>
           </NavLink>

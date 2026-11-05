@@ -8,10 +8,6 @@ import CanadianAddressPage from '../pages/CanadianAddressPage';
 import EmailGeneratorPage from '../pages/EmailGeneratorPage';
 import PhoneGeneratorPage from '../pages/PhoneGeneratorPage';
 import SmartAutoFillPage from '../pages/SmartAutoFillPage';
-import SmartFormScannerPage from '../pages/SmartFormScannerPage';
-import FormInspectorPage from '../pages/FormInspectorPage';
-import FormValidationTesterPage from '../pages/FormValidationTesterPage';
-import SandboxPage from '../pages/SandboxPage';
 import ApiDataGeneratorPage from '../pages/ApiDataGeneratorPage';
 import FakeApiResponseBuilderPage from '../pages/FakeApiResponseBuilderPage';
 import DatabaseSeedGeneratorPage from '../pages/DatabaseSeedGeneratorPage';
@@ -33,10 +29,6 @@ export default function AppRoutes() {
         <Route path="emails" element={<EmailGeneratorPage />} />
         <Route path="phones" element={<PhoneGeneratorPage />} />
         <Route path="autofill" element={<SmartAutoFillPage />} />
-        <Route path="scanner" element={<SmartFormScannerPage />} />
-        <Route path="inspector" element={<FormInspectorPage />} />
-        <Route path="tester" element={<FormValidationTesterPage />} />
-        <Route path="sandbox" element={<SandboxPage />} />
         <Route path="api-generator" element={<ApiDataGeneratorPage />} />
         <Route path="api-mock" element={<FakeApiResponseBuilderPage />} />
         <Route path="db-seeder" element={<DatabaseSeedGeneratorPage />} />

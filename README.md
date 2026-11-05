@@ -1,4 +1,4 @@
-# 🍁 MapleFill — Canadian Test Data Generator, Smart AutoFill, Form Inspector & Developer Testing Platform
+# 🍁 MapleFill - Canadian Test Data Generator, Smart AutoFill, Form Inspector & Developer Testing Platform
 
 [![Tests](https://img.shields.io/badge/tests-19%20passed-emerald)](https://github.com/maplefill/maplefill)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)

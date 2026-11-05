@@ -116,7 +116,7 @@ export function generateTestCasesForField(field: DetectedField): FormTestCase[] 
     fieldType: field.detectedType,
     scenarioType: 'unicode_chars',
     scenarioTitle: 'Canadian French diacritics & UTF-8 characters',
-    inputValue: 'Montréal, Québec — Élise Côté 🍁',
+    inputValue: 'Montréal, Québec - Élise Côté 🍁',
     expectedResult: 'Accented characters preserved correctly without encoding corruption',
     status: 'not_tested',
   });

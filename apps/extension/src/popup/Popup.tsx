@@ -13,9 +13,14 @@ import {
   Scan,
   Trash2,
   ExternalLink,
-  ChevronRight,
-  AlertCircle
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Wifi,
+  WifiOff,
+  Radio
 } from 'lucide-react';
+
+const SYNC_SERVER_URL = 'http://localhost:5173/api/sync';
 
 export default function Popup() {
   const [selectedProvince, setSelectedProvince] = useState<CanadianProvinceCode | 'all'>('all');
@@ -25,21 +30,124 @@ export default function Popup() {
   const [scanReport, setScanReport] = useState<FormInspectionReport | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isFilling, setIsFilling] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [isWebConnected, setIsWebConnected] = useState<boolean>(false);
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
+  // Check Web App connection & initial profile
   useEffect(() => {
-    // Generate initial profile on popup open
-    setProfile(generateCanadianIdentity({ province: selectedProvince }));
+    // 1. Check if chrome.storage already has a synced profile
+    if (typeof chrome !== 'undefined' && chrome.storage) {
+      chrome.storage.local.get(['syncedProfile', 'currentProfile'], (res) => {
+        if (res.syncedProfile) {
+          setProfile(res.syncedProfile);
+        } else if (res.currentProfile) {
+          setProfile(res.currentProfile);
+        } else {
+          setProfile(generateCanadianIdentity({ province: selectedProvince }));
+        }
+      });
+    } else {
+      setProfile(generateCanadianIdentity({ province: selectedProvince }));
+    }
+
+    // 2. Ping web server for connection
+    checkWebConnection();
   }, [selectedProvince]);
 
+  const checkWebConnection = async () => {
+    try {
+      const res = await fetch(`${SYNC_SERVER_URL}/status`, { signal: AbortSignal.timeout(1200) });
+      if (res.ok) {
+        const data = await res.json();
+        setIsWebConnected(true);
+        if (data.hasProfile && data.activeProfileName) {
+          setSyncFeedback(`Web app ready: ${data.activeProfileName}`);
+        }
+      } else {
+        setIsWebConnected(false);
+      }
+    } catch {
+      setIsWebConnected(false);
+    }
+  };
+
   const handleRegenerate = () => {
-    setProfile(generateCanadianIdentity({ province: selectedProvince }));
+    const newProfile = generateCanadianIdentity({ province: selectedProvince });
+    setProfile(newProfile);
     setFillStatus(null);
+    setSyncFeedback(null);
+    if (typeof chrome !== 'undefined' && chrome.storage) {
+      chrome.storage.local.set({ currentProfile: newProfile });
+    }
   };
 
   const copyToClipboard = (text: string, fieldName: string) => {
     navigator.clipboard.writeText(text);
     setCopiedField(fieldName);
     setTimeout(() => setCopiedField(null), 2000);
+  };
+
+  // Sync from Web App: Fetch active persona from server or open web app
+  const handleSyncFromWeb = async () => {
+    setIsSyncing(true);
+    setSyncFeedback('Checking server for active profile...');
+    try {
+      const res = await fetch(`${SYNC_SERVER_URL}/profile`, { signal: AbortSignal.timeout(2000) });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.profile) {
+          setProfile(data.profile);
+          setIsWebConnected(true);
+          setSyncFeedback(`Synced "${data.profile.fullName}" from Web!`);
+          if (typeof chrome !== 'undefined' && chrome.storage) {
+            chrome.storage.local.set({
+              currentProfile: data.profile,
+              syncedProfile: data.profile,
+              lastSyncedAt: Date.now(),
+            });
+          }
+        } else {
+          setSyncFeedback('Connected to Web App, but no active profile found on server yet.');
+        }
+      } else {
+        setIsWebConnected(false);
+        setSyncFeedback('Web server not running on localhost:5173.');
+      }
+    } catch {
+      setIsWebConnected(false);
+      setSyncFeedback('Could not connect to MapleFill web server.');
+    } finally {
+      setIsSyncing(false);
+      setTimeout(() => setSyncFeedback(null), 4000);
+    }
+  };
+
+  // Push to Web App: Send current extension persona to server
+  const handlePushToWeb = async () => {
+    if (!profile) return;
+    setIsSyncing(true);
+    setSyncFeedback('Pushing profile to Web App...');
+    try {
+      const res = await fetch(`${SYNC_SERVER_URL}/profile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile, source: 'extension' }),
+        signal: AbortSignal.timeout(2000),
+      });
+      if (res.ok) {
+        setIsWebConnected(true);
+        setSyncFeedback(`Pushed "${profile.fullName}" to Web App!`);
+      } else {
+        setSyncFeedback('Server returned error while saving.');
+      }
+    } catch {
+      setIsWebConnected(false);
+      setSyncFeedback('Web server offline. Open http://localhost:5173');
+    } finally {
+      setIsSyncing(false);
+      setTimeout(() => setSyncFeedback(null), 4000);
+    }
   };
 
   const handleFillPage = async () => {
@@ -67,7 +175,6 @@ export default function Popup() {
           return;
         }
       }
-      // Fallback for standalone popup testing
       setTimeout(() => {
         setIsFilling(false);
         setFillStatus('Active tab simulated: 5 fields filled.');
@@ -121,7 +228,7 @@ export default function Popup() {
   };
 
   return (
-    <div className="flex flex-col min-h-[480px] p-4 bg-slate-900 text-slate-100 select-none">
+    <div className="flex flex-col min-h-[500px] w-[370px] p-4 bg-slate-900 text-slate-100 select-none">
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-800">
         <div className="flex items-center space-x-2">
@@ -133,17 +240,67 @@ export default function Popup() {
             <span className="text-[10px] text-emerald-400 font-medium tracking-wide uppercase">Canadian Smart AutoFill</span>
           </div>
         </div>
-        <button
-          onClick={handleRegenerate}
-          title="Generate New Profile"
-          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition flex items-center"
-        >
-          <RefreshCw className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={checkWebConnection}
+            title={isWebConnected ? 'Connected to Web Server (Port 5173)' : 'Web Server Offline'}
+            className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition ${
+              isWebConnected ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/80' : 'bg-slate-800 text-slate-400'
+            }`}
+          >
+            {isWebConnected ? <Wifi className="w-3.5 h-3.5 text-emerald-400 animate-pulse" /> : <WifiOff className="w-3.5 h-3.5 text-slate-500" />}
+            <span className="text-[10px] hidden sm:inline">{isWebConnected ? 'Live' : 'Offline'}</span>
+          </button>
+          <button
+            onClick={handleRegenerate}
+            title="Generate New Profile"
+            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition flex items-center"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
+      {/* Two-Way Server Sync Banner */}
+      <div className="mt-2.5 mb-1 px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700/80 flex items-center justify-between text-[11px]">
+        <div className="flex items-center gap-1.5 text-slate-300">
+          <Radio className={`w-3.5 h-3.5 ${isWebConnected ? 'text-emerald-400' : 'text-slate-500'}`} />
+          <span className="font-medium text-slate-200">
+            {isWebConnected ? 'Server Bridge Active' : 'Standalone Mode'}
+          </span>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={handleSyncFromWeb}
+            disabled={isSyncing}
+            title="Pull active profile from MapleFill Website"
+            className="px-2 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-600/40 font-medium flex items-center gap-1 text-[10px] transition disabled:opacity-50"
+          >
+            <ArrowDownToLine className="w-3 h-3" />
+            Pull Web
+          </button>
+          <button
+            onClick={handlePushToWeb}
+            disabled={isSyncing || !profile}
+            title="Push current extension profile to MapleFill Website"
+            className="px-2 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-600/40 font-medium flex items-center gap-1 text-[10px] transition disabled:opacity-50"
+          >
+            <ArrowUpFromLine className="w-3 h-3" />
+            Push Web
+          </button>
+        </div>
+      </div>
+
+      {/* Sync Status Banner */}
+      {syncFeedback && (
+        <div className="mb-2 p-2 rounded-lg bg-slate-800 border border-emerald-500/30 text-emerald-300 text-[11px] flex items-center gap-1.5 animate-fadeIn">
+          <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span className="truncate">{syncFeedback}</span>
+        </div>
+      )}
+
       {/* Province Filter */}
-      <div className="my-3 flex items-center justify-between text-xs">
+      <div className="my-2 flex items-center justify-between text-xs">
         <span className="text-slate-400 font-medium">Target Province:</span>
         <select
           value={selectedProvince}
@@ -153,7 +310,7 @@ export default function Popup() {
           <option value="all">Any Province (Random)</option>
           {PROVINCE_CODES.map((code) => (
             <option key={code} value={code}>
-              {code} — {PROVINCES_AND_TERRITORIES[code].name}
+              {code} - {PROVINCES_AND_TERRITORIES[code].name}
             </option>
           ))}
         </select>
@@ -166,7 +323,7 @@ export default function Popup() {
             <div>
               <div className="font-semibold text-sm text-slate-100 flex items-center gap-1.5">
                 {profile.fullName}
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60">
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 font-mono">
                   {profile.address.provinceCode}
                 </span>
               </div>
@@ -249,8 +406,8 @@ export default function Popup() {
             <span>Detected Fields: {scanReport.totalFields}</span>
             <span className="text-emerald-400">{scanReport.requiredFields} Required</span>
           </div>
-          <div className="flex flex-wrap gap-1">
-            {scanReport.fields.slice(0, 6).map((f) => (
+          <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+            {scanReport.fields.map((f) => (
               <span key={f.id} className="px-1.5 py-0.5 rounded bg-slate-700 text-[10px] text-slate-300">
                 {f.detectedType} ({f.confidence}%)
               </span>
@@ -275,4 +432,3 @@ export default function Popup() {
     </div>
   );
 }
-

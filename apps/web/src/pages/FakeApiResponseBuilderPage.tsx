@@ -50,7 +50,7 @@ export default function FakeApiResponseBuilderPage() {
       setIsSimulating(false);
       addToast({
         type: 'success',
-        title: `${fresh.method} ${fresh.endpoint} — ${statusCode}`,
+        title: `${fresh.method} ${fresh.endpoint} - ${statusCode}`,
         description: `Simulated mock response with ${simulationDelay}ms network latency.`,
       });
     }, simulationDelay);

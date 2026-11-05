@@ -104,7 +104,7 @@ export default function PhoneGeneratorPage() {
             <option value="all">Any Canadian Province (Random)</option>
             {PROVINCE_CODES.map((c) => (
               <option key={c} value={c}>
-                {c} — {PROVINCES_AND_TERRITORIES[c].name} ({PROVINCES_AND_TERRITORIES[c].areaCodes.slice(0, 3).join(', ')})
+                {c} - {PROVINCES_AND_TERRITORIES[c].name} ({PROVINCES_AND_TERRITORIES[c].areaCodes.slice(0, 3).join(', ')})
               </option>
             ))}
           </select>

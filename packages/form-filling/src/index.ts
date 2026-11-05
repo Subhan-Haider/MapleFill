@@ -63,6 +63,10 @@ export function getValueForFieldType(
       return 'MapleFill@Test2026!';
     case 'comments':
       return identity.bio || 'Canadian automated test form submission.';
+    case 'description':
+      return identity.bio || `${identity.company} automated test repository and developer workspace.`;
+    case 'topics':
+      return 'canada, open-source, test-data, developer-tools';
     case 'terms':
       return 'true';
     default:
@@ -159,7 +163,7 @@ export function fillFormWithIdentity(
   identity: CanadianIdentity,
   options: FillOptions = {}
 ): FillResult {
-  const threshold = options.confidenceThreshold ?? 30;
+  const threshold = options.confidenceThreshold ?? 25;
   const elements = Array.from(
     root.querySelectorAll('input, select, textarea')
   ) as (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)[];
@@ -179,17 +183,61 @@ export function fillFormWithIdentity(
       continue;
     }
 
+    // Comprehensive label discovery
+    let label = '';
+    const doc = el.ownerDocument || (root instanceof Document ? root : document);
+    if (el.id) {
+      const explicitLabel = doc.querySelector(`label[for="${el.id}"]`);
+      if (explicitLabel) {
+        label = explicitLabel.textContent?.trim() || '';
+      }
+    }
+    if (!label) {
+      const parentLabel = el.closest('label');
+      if (parentLabel) {
+        label = parentLabel.textContent?.trim() || '';
+      }
+    }
+    if (!label && el.getAttribute('aria-label')) {
+      label = el.getAttribute('aria-label') || '';
+    }
+    if (!label && el.getAttribute('aria-labelledby')) {
+      const ariaEl = doc.getElementById(el.getAttribute('aria-labelledby') || '');
+      if (ariaEl) {
+        label = ariaEl.textContent?.trim() || '';
+      }
+    }
+    if (!label) {
+      const prev = el.previousElementSibling;
+      if (prev && (prev.tagName === 'LABEL' || prev.tagName === 'SPAN' || prev.tagName === 'P')) {
+        label = prev.textContent?.trim() || '';
+      }
+    }
+    if (!label) {
+      const container = el.closest('div, dl, fieldset, section');
+      if (container) {
+        const candidateLabel = container.querySelector('label, dt, legend, [class*="label"], [class*="header"]');
+        if (candidateLabel && candidateLabel !== el) {
+          label = candidateLabel.textContent?.trim() || '';
+        }
+      }
+    }
+
     const fieldId = el.name || el.id || 'field';
+    const placeholder = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.placeholder || '' : '';
+    const autocomplete = el.getAttribute('autocomplete') || '';
+    const ariaLabel = el.getAttribute('aria-label') || '';
+
     const detection = detectFieldType({
       id: fieldId,
       name: el.name,
       elementId: el.id,
       tagName: el.tagName,
       inputType,
-      placeholder: el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.placeholder : '',
-      label: el.closest('label')?.textContent || '',
-      autocomplete: el.getAttribute('autocomplete') || '',
-      ariaLabel: el.getAttribute('aria-label') || '',
+      placeholder,
+      label,
+      autocomplete,
+      ariaLabel,
     });
 
     if (detection.type === 'unknown' || detection.confidence < threshold) {

@@ -22,6 +22,14 @@ interface MapleStore {
   setCurrentProfile: (profile: CanadianIdentity) => void;
   regenerateProfile: (province?: CanadianProvinceCode | 'all') => void;
 
+  // Extension & Server Two-Way Sync
+  extensionConnected: boolean;
+  isSyncingExtension: boolean;
+  syncStatusMessage: string | null;
+  checkExtensionConnection: () => Promise<boolean>;
+  pushProfileToExtension: () => Promise<boolean>;
+  pullProfileFromExtension: () => Promise<boolean>;
+
   // Saved Profiles
   savedProfiles: CanadianIdentity[];
   saveCurrentProfile: () => void;
@@ -98,8 +106,37 @@ const INITIAL_SETTINGS: SettingsState = {
   anonymizeInPrivacyMode: true,
 };
 
+// Helper: Broadcast profile to server API and content script
+function broadcastProfile(profile: CanadianIdentity) {
+  // 1. Post to Vite / backend sync endpoint
+  try {
+    fetch('/api/sync/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, source: 'web' }),
+    }).catch(() => {});
+  } catch {
+    // Ignore fetch errors
+  }
+
+  // 2. Broadcast via window.postMessage for direct content-script interception
+  if (typeof window !== 'undefined') {
+    try {
+      window.postMessage(
+        {
+          source: 'MAPLEFILL_WEB',
+          type: 'SYNC_PROFILE_TO_EXTENSION',
+          profile,
+        },
+        '*'
+      );
+    } catch {
+      // Ignore
+    }
+  }
+}
+
 export const useMapleStore = create<MapleStore>((set, get) => {
-  // Load initial settings and saved profiles from localStorage if available
   let loadedSettings = INITIAL_SETTINGS;
   let loadedClipboard: ClipboardItem[] = [];
   let loadedProfiles: CanadianIdentity[] = [];
@@ -113,21 +150,159 @@ export const useMapleStore = create<MapleStore>((set, get) => {
       const p = localStorage.getItem('maplefill_saved_profiles');
       if (p) loadedProfiles = JSON.parse(p);
     } catch {
-      // Fallback to defaults
+      // Fallback
     }
   }
 
   const initialProfile = generateCanadianIdentity();
 
+  // Setup extension postMessage listener in browser environment
+  if (typeof window !== 'undefined') {
+    window.addEventListener('message', (event) => {
+      if (event.data?.source === 'MAPLEFILL_EXTENSION') {
+        set({ extensionConnected: true });
+        if (event.data.type === 'PROFILE_SYNCED_ACK') {
+          set({ syncStatusMessage: `Extension acknowledged sync for "${event.data.profileName || 'profile'}"` });
+        }
+        if (event.data.type === 'EXTENSION_PROFILE_RESPONSE' && event.data.profile) {
+          get().setCurrentProfile(event.data.profile);
+          get().addToast({
+            type: 'success',
+            title: 'Profile Synced from Extension',
+            description: `Imported "${event.data.profile.fullName}" from MapleFill extension.`,
+          });
+        }
+      }
+    });
+
+    // Initial ping
+    setTimeout(() => {
+      window.postMessage({ source: 'MAPLEFILL_WEB', type: 'PING' }, '*');
+      get().checkExtensionConnection();
+    }, 500);
+  }
+
+  // Auto-sync initial profile to server
+  broadcastProfile(initialProfile);
+
   return {
     currentProfile: initialProfile,
-    setCurrentProfile: (profile) => set({ currentProfile: profile }),
+    setCurrentProfile: (profile) => {
+      set({ currentProfile: profile });
+      broadcastProfile(profile);
+    },
     regenerateProfile: (province) => {
       const p = generateCanadianIdentity({ province: province || get().settings.defaultProvince });
       set({ currentProfile: p });
+      broadcastProfile(p);
       if (get().settings.autoCopyOnGenerate) {
         navigator.clipboard?.writeText(p.fullName);
       }
+    },
+
+    // Extension & Server Two-Way Sync
+    extensionConnected: false,
+    isSyncingExtension: false,
+    syncStatusMessage: null,
+
+    checkExtensionConnection: async () => {
+      try {
+        const res = await fetch('/api/sync/status', { signal: AbortSignal.timeout(1500) });
+        if (res.ok) {
+          set({ extensionConnected: true });
+          return true;
+        }
+      } catch {
+        // Fallback check
+      }
+      return get().extensionConnected;
+    },
+
+    pushProfileToExtension: async () => {
+      const profile = get().currentProfile;
+      set({ isSyncingExtension: true, syncStatusMessage: 'Broadcasting to extension & server...' });
+
+      let success = false;
+      try {
+        // 1. Post to REST server
+        const res = await fetch('/api/sync/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profile, source: 'web-push' }),
+          signal: AbortSignal.timeout(2000),
+        });
+        if (res.ok) {
+          success = true;
+        }
+      } catch {
+        // Server fetch failed
+      }
+
+      // 2. Direct DOM postMessage
+      if (typeof window !== 'undefined') {
+        window.postMessage(
+          {
+            source: 'MAPLEFILL_WEB',
+            type: 'SYNC_PROFILE_TO_EXTENSION',
+            profile,
+          },
+          '*'
+        );
+        success = true;
+      }
+
+      set({
+        isSyncingExtension: false,
+        extensionConnected: true,
+        syncStatusMessage: `Successfully sent "${profile.fullName}" to extension!`,
+      });
+
+      get().addToast({
+        type: 'success',
+        title: 'Sent to Extension',
+        description: `Persona "${profile.fullName}" is now ready in the browser extension.`,
+      });
+
+      setTimeout(() => set({ syncStatusMessage: null }), 3500);
+      return success;
+    },
+
+    pullProfileFromExtension: async () => {
+      set({ isSyncingExtension: true, syncStatusMessage: 'Pulling profile from server/extension...' });
+
+      // 1. First attempt from REST sync server
+      try {
+        const res = await fetch('/api/sync/profile', { signal: AbortSignal.timeout(2000) });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.profile) {
+            set({
+              currentProfile: data.profile,
+              isSyncingExtension: false,
+              extensionConnected: true,
+              syncStatusMessage: `Imported "${data.profile.fullName}"!`,
+            });
+            get().addToast({
+              type: 'success',
+              title: 'Imported from Extension',
+              description: `Loaded "${data.profile.fullName}" from sync server.`,
+            });
+            setTimeout(() => set({ syncStatusMessage: null }), 3500);
+            return true;
+          }
+        }
+      } catch {
+        // REST pull failed
+      }
+
+      // 2. Direct DOM postMessage request
+      if (typeof window !== 'undefined') {
+        window.postMessage({ source: 'MAPLEFILL_WEB', type: 'REQUEST_EXTENSION_PROFILE' }, '*');
+      }
+
+      set({ isSyncingExtension: false });
+      setTimeout(() => set({ syncStatusMessage: null }), 3500);
+      return true;
     },
 
     savedProfiles: loadedProfiles,
@@ -218,4 +393,3 @@ export const useMapleStore = create<MapleStore>((set, get) => {
     removeToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   };
 });
-

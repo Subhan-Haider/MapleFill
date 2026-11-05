@@ -106,13 +106,25 @@ const DETECTION_RULES: KeywordRule[] = [
   },
   {
     type: 'website',
-    keywords: ['website', 'url', 'site', 'web', 'homepage'],
+    keywords: ['website', 'url', 'site', 'web', 'homepage', 'valid url', 'enter a valid url', 'link', 'git', 'repo url'],
     autocompleteMatches: ['url'],
-    exactMatches: ['website', 'url', 'homepage', 'web_address'],
+    exactMatches: ['website', 'url', 'homepage', 'web_address', 'repo_website', 'project_url'],
+  },
+  {
+    type: 'description',
+    keywords: ['description', 'desc', 'short description', 'short description of this repository', 'about', 'summary', 'overview', 'bio', 'repository description'],
+    autocompleteMatches: [],
+    exactMatches: ['description', 'desc', 'repo_description', 'repository_description', 'short_description', 'about', 'bio', 'summary'],
+  },
+  {
+    type: 'topics',
+    keywords: ['topic', 'topics', 'add topics', 'tags', 'tag', 'keywords', 'labels', 'categories'],
+    autocompleteMatches: [],
+    exactMatches: ['topics', 'topic', 'tags', 'tag', 'repo_topics', 'keywords'],
   },
   {
     type: 'comments',
-    keywords: ['comment', 'message', 'note', 'feedback', 'details', 'description', 'remarks'],
+    keywords: ['comment', 'message', 'note', 'feedback', 'details', 'remarks'],
     autocompleteMatches: [],
     exactMatches: ['comment', 'comments', 'message', 'notes', 'feedback'],
   },
@@ -154,12 +166,12 @@ export function detectFieldType(context: FieldRawContext): {
   const autocomplete = (context.autocomplete || '').toLowerCase().trim();
   const name = (context.name || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
   const elementId = (context.elementId || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
-  const placeholder = (context.placeholder || '').toLowerCase();
-  const label = (context.label || '').toLowerCase();
-  const ariaLabel = (context.ariaLabel || '').toLowerCase();
+  const placeholder = (context.placeholder || '').toLowerCase().trim();
+  const label = (context.label || '').toLowerCase().trim();
+  const ariaLabel = (context.ariaLabel || '').toLowerCase().trim();
 
   // Combine text clues
-  const combinedText = `${name} ${elementId} ${placeholder} ${label} ${ariaLabel}`;
+  const combinedText = `${name} ${elementId} ${placeholder} ${label} ${ariaLabel}`.toLowerCase();
 
   // 1. Direct input type clues
   if (inputType === 'email') {
@@ -184,6 +196,11 @@ export function detectFieldType(context: FieldRawContext): {
     }
   }
 
+  // Check specific first/last/full name hints
+  const hasFirstNameHint = combinedText.includes('first name') || combinedText.includes('prénom') || combinedText.includes('given name') || combinedText.includes('fname');
+  const hasLastNameHint = combinedText.includes('last name') || combinedText.includes('nom de famille') || combinedText.includes('surname') || combinedText.includes('family name') || combinedText.includes('lname');
+  const hasFullNameHint = combinedText.includes('full name') || combinedText.includes('fullname') || combinedText.includes('nom complet') || combinedText.includes('your name') || combinedText.includes('contact name') || combinedText.includes('display name');
+
   // 3. Score against all rules
   let bestMatch: FieldDetectionType | 'unknown' = 'unknown';
   let bestScore = 0;
@@ -207,15 +224,21 @@ export function detectFieldType(context: FieldRawContext): {
     // Label match
     for (const kw of rule.keywords) {
       if (label.includes(kw)) {
-        score += 30;
+        score += 40;
+        if (label === kw || label.replace(/[:*]/g, '').trim() === kw) {
+          score += 25;
+        }
         break;
       }
     }
 
-    // Placeholder match
+    // Placeholder match (High weight: placeholders indicate expected value)
     for (const kw of rule.keywords) {
       if (placeholder.includes(kw)) {
-        score += 20;
+        score += 45;
+        if (placeholder === kw || placeholder.replace(/[:*]/g, '').trim() === kw) {
+          score += 25;
+        }
         break;
       }
     }
@@ -223,23 +246,51 @@ export function detectFieldType(context: FieldRawContext): {
     // ARIA label match
     for (const kw of rule.keywords) {
       if (ariaLabel.includes(kw)) {
-        score += 25;
+        score += 35;
         break;
       }
     }
 
     // Boost special combinations
-    if (rule.type === 'firstName' && (combinedText.includes('first name') || combinedText.includes('prénom'))) {
-      score += 30;
+    if (rule.type === 'fullName') {
+      if (hasFullNameHint) {
+        score += 45;
+      } else if (/\bname\b/i.test(combinedText) && !hasFirstNameHint && !hasLastNameHint) {
+        // Plain "Name" or "Your Name" without "first" or "last" is full name
+        score += 40;
+      }
     }
-    if (rule.type === 'lastName' && (combinedText.includes('last name') || combinedText.includes('nom de famille'))) {
-      score += 30;
+
+    if (rule.type === 'firstName' && hasFirstNameHint) {
+      score += 45;
     }
-    if (rule.type === 'postalCode' && (combinedText.includes('postal') || combinedText.includes('code postal') || combinedText.includes('zip'))) {
-      score += 30;
+
+    if (rule.type === 'lastName' && hasLastNameHint) {
+      score += 45;
     }
-    if (rule.type === 'province' && (combinedText.includes('province') || combinedText.includes('prov'))) {
-      score += 30;
+
+    if (rule.type === 'postalCode' && (combinedText.includes('postal') || combinedText.includes('code postal') || combinedText.includes('zip') || combinedText.includes('fsa'))) {
+      score += 35;
+    }
+
+    if (rule.type === 'province' && (combinedText.includes('province') || combinedText.includes('prov') || combinedText.includes('territory'))) {
+      score += 35;
+    }
+
+    if (rule.type === 'phone' && (combinedText.includes('phone') || combinedText.includes('telephone') || combinedText.includes('mobile') || combinedText.includes('cell'))) {
+      score += 35;
+    }
+
+    if (rule.type === 'description' && (combinedText.includes('description') || combinedText.includes('about') || combinedText.includes('bio') || combinedText.includes('summary'))) {
+      score += 45;
+    }
+
+    if (rule.type === 'website' && (combinedText.includes('url') || combinedText.includes('website') || combinedText.includes('web') || combinedText.includes('http'))) {
+      score += 45;
+    }
+
+    if (rule.type === 'topics' && (combinedText.includes('topic') || combinedText.includes('tag') || combinedText.includes('keyword'))) {
+      score += 45;
     }
 
     if (score > bestScore) {
@@ -256,7 +307,7 @@ export function detectFieldType(context: FieldRawContext): {
   // Normalizing confidence score to max 99
   const confidence = Math.min(99, Math.max(0, bestScore));
 
-  if (confidence < 25) {
+  if (confidence < 20) {
     return { type: 'unknown', confidence };
   }
 
@@ -315,6 +366,21 @@ export function scanDomForFields(root: Document | HTMLElement): FormInspectionRe
     }
     if (!label && ariaLabel) {
       label = ariaLabel;
+    }
+    if (!label) {
+      const prev = el.previousElementSibling;
+      if (prev && (prev.tagName === 'LABEL' || prev.tagName === 'SPAN' || prev.tagName === 'P')) {
+        label = prev.textContent?.trim() || '';
+      }
+    }
+    if (!label) {
+      const container = el.closest('div, dl, fieldset, section');
+      if (container) {
+        const candidateLabel = container.querySelector('label, dt, legend, [class*="label"], [class*="header"]');
+        if (candidateLabel && candidateLabel !== el) {
+          label = candidateLabel.textContent?.trim() || '';
+        }
+      }
     }
 
     // Check accessibility

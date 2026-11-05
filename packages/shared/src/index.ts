@@ -87,7 +87,9 @@ export type FieldDetectionType =
   | 'password'
   | 'website'
   | 'comments'
-  | 'terms';
+  | 'terms'
+  | 'description'
+  | 'topics';
 
 export interface DetectedField {
   id: string;

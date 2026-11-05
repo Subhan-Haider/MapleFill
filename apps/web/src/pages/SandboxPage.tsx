@@ -397,7 +397,7 @@ export default function SandboxPage() {
                 >
                   {PROVINCE_CODES.map((c) => (
                     <option key={c} value={c}>
-                      {c} — {PROVINCES_AND_TERRITORIES[c].name}
+                      {c} - {PROVINCES_AND_TERRITORIES[c].name}
                     </option>
                   ))}
                 </select>

@@ -38,6 +38,36 @@ describe('Form Detection & Filling Engine', () => {
       tagName: 'INPUT',
     });
     expect(res3.type).toBe('firstName');
+
+    // Test "Full name" placeholder without explicit label or name
+    const resFullName = detectFieldType({
+      id: '',
+      tagName: 'INPUT',
+      inputType: 'text',
+      placeholder: 'Full name',
+    });
+    expect(resFullName.type).toBe('fullName');
+    expect(resFullName.confidence).toBeGreaterThanOrEqual(75);
+  });
+
+  it('correctly detects and fills forms having only Full name placeholder', () => {
+    container.innerHTML = `
+      <form id="signup-form">
+        <input type="text" placeholder="Full name" />
+        <input type="email" placeholder="Email address" />
+        <input type="password" placeholder="Password" />
+      </form>
+    `;
+
+    const identity = generateCanadianIdentity();
+    const result = fillFormWithIdentity(container, identity);
+
+    const nameInput = container.querySelector('input[placeholder="Full name"]') as HTMLInputElement;
+    const emailInput = container.querySelector('input[placeholder="Email address"]') as HTMLInputElement;
+
+    expect(result.totalFilled).toBe(3);
+    expect(nameInput.value).toBe(identity.fullName);
+    expect(emailInput.value).toBe(identity.email);
   });
 
   it('scans DOM and extracts structured inspection reports', () => {
@@ -105,5 +135,36 @@ describe('Form Detection & Filling Engine', () => {
     const executedEmpty = executeTestCaseOnElement(emailField, emptyCase);
     expect(executedEmpty.status).toBe('passed');
     expect(executedEmpty.actualResult).toContain('Required constraint properly enforced');
+  });
+
+  it('detects and fills repository detail forms like GitHub modal (Description, Website, Topics)', () => {
+    container.innerHTML = `
+      <div class="modal">
+        <div class="form-group">
+          <label>Description</label>
+          <input type="text" placeholder="Short description of this repository" />
+        </div>
+        <div class="form-group">
+          <label>Website</label>
+          <input type="text" placeholder="Enter a valid URL" />
+        </div>
+        <div class="form-group">
+          <label>Topics</label>
+          <input type="text" placeholder="Add topics" />
+        </div>
+      </div>
+    `;
+
+    const identity = generateCanadianIdentity();
+    const result = fillFormWithIdentity(container, identity);
+
+    const descInput = container.querySelector('input[placeholder="Short description of this repository"]') as HTMLInputElement;
+    const websiteInput = container.querySelector('input[placeholder="Enter a valid URL"]') as HTMLInputElement;
+    const topicsInput = container.querySelector('input[placeholder="Add topics"]') as HTMLInputElement;
+
+    expect(result.totalFilled).toBe(3);
+    expect(descInput.value.length).toBeGreaterThan(5);
+    expect(websiteInput.value).toBe(identity.website);
+    expect(topicsInput.value).toContain('canada');
   });
 });
